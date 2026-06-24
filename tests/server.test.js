@@ -150,6 +150,16 @@ test("dashboard.html exposes the api-error diagnostic mode", function () {
   assert.match(dashboardHtml, /Erreur API de diagnostic/);
 });
 
+test("dashboard.html exposes the system status section", function () {
+  const dashboardHtml = fs.readFileSync(path.join(__dirname, "..", "dashboard.html"), "utf8");
+
+  assert.match(dashboardHtml, /État système/);
+  assert.match(dashboardHtml, /id="system-health"/);
+  assert.match(dashboardHtml, /id="system-root"/);
+  assert.match(dashboardHtml, /id="system-disk-label"/);
+  assert.match(dashboardHtml, /id="system-scan-summary"/);
+});
+
 test("main API endpoints respond without crashing", { timeout: 20000 }, async function () {
   const routes = [
     "/api/scan",

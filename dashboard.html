@@ -922,6 +922,52 @@
       border-radius: 3px;
     }
 
+    /* =========================================================
+       SYSTEM STATUS
+    ========================================================= */
+    .system-card {
+      margin-bottom: 24px;
+    }
+
+    .system-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .system-item {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      min-height: 94px;
+    }
+
+    .system-label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .system-value {
+      font-size: 0.82rem;
+      line-height: 1.55;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .system-value.ok { color: var(--accent3); }
+    .system-value.err { color: var(--accent4); }
+    .system-note {
+      margin-top: 12px;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
     .api-error-banner {
       display: none;
       background: rgba(255,107,107,0.08);
@@ -1010,6 +1056,7 @@
     @media (max-width: 900px) {
       .dashboard-grid { grid-template-columns: 1fr; }
       .dashboard-grid-3 { grid-template-columns: repeat(2, 1fr); }
+      .system-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .hero { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 32px; }
       .hero-tags { justify-content: center; }
       .tech-grid { grid-template-columns: repeat(4, 1fr); }
@@ -1020,6 +1067,7 @@
     @media (max-width: 640px) {
       .dashboard-wrapper { padding: 24px 16px 60px; }
       .dashboard-grid-3 { grid-template-columns: 1fr 1fr; }
+      .system-grid { grid-template-columns: 1fr; }
       .tech-grid { grid-template-columns: repeat(3, 1fr); }
       .avatar-container { width: 140px; height: 140px; }
       .hero-name { font-size: 1.8rem; }
@@ -1271,6 +1319,34 @@
 
     <div class="api-error-banner" id="api-error" role="alert" aria-live="polite"></div>
 
+    <div class="card system-card" id="system-card">
+      <p class="card-title">
+        <span class="card-title-icon" style="background:rgba(62,207,207,.12);">&#9881;</span>
+        État système
+      </p>
+      <div class="system-grid">
+        <div class="system-item">
+          <span class="system-label">Serveur local</span>
+          <div class="system-value ok" id="system-health">Chargement...</div>
+        </div>
+        <div class="system-item">
+          <span class="system-label">Racine surveillée</span>
+          <div class="system-value" id="system-root">—</div>
+        </div>
+        <div class="system-item">
+          <span class="system-label">Disque</span>
+          <div class="system-value" id="system-disk-label">—</div>
+          <div class="system-note" id="system-disk-details">Libre: — · Utilisé: — · Total: —</div>
+        </div>
+        <div class="system-item">
+          <span class="system-label">Scan</span>
+          <div class="system-value" id="system-scan-summary">— fichiers</div>
+          <div class="system-note" id="system-scan-details">Limite: — · Profondeur: —</div>
+        </div>
+      </div>
+      <div class="system-note" id="system-note">Données en attente.</div>
+    </div>
+
     <!-- DIRECTORY CARDS -->
     <p class="section-label" style="margin-bottom:16px;">Répertoires</p>
     <div class="dir-grid" id="dir-grid">
@@ -1490,6 +1566,80 @@
       showApiError(context, { error: "Serveur local indisponible ou erreur réseau." });
     }
 
+    var systemStatus = {
+      health: "Chargement...",
+      healthClass: "ok",
+      root: "—",
+      diskLabel: "—",
+      diskDetails: "Libre: — · Utilisé: — · Total: —",
+      scanSummary: "— fichiers",
+      scanDetails: "Limite: — · Profondeur: —",
+      note: "Données en attente."
+    };
+
+    function setSystemField(id, value, className) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = value;
+      el.className = "system-value" + (className ? " " + className : "");
+    }
+
+    function renderSystemStatus() {
+      setSystemField("system-health", systemStatus.health, systemStatus.healthClass);
+      setSystemField("system-root", systemStatus.root);
+      setSystemField("system-disk-label", systemStatus.diskLabel);
+      var diskDetails = document.getElementById("system-disk-details");
+      if (diskDetails) diskDetails.textContent = systemStatus.diskDetails;
+      setSystemField("system-scan-summary", systemStatus.scanSummary);
+      var scanDetails = document.getElementById("system-scan-details");
+      if (scanDetails) scanDetails.textContent = systemStatus.scanDetails;
+      var note = document.getElementById("system-note");
+      if (note) note.textContent = systemStatus.note;
+    }
+
+    function updateSystemHealth(data) {
+      if (!data || data.ok === false) {
+        systemStatus.health = "Erreur";
+        systemStatus.healthClass = "err";
+        systemStatus.root = "—";
+        systemStatus.note = "Serveur local indisponible ou erreur réseau.";
+      } else {
+        systemStatus.health = "OK";
+        systemStatus.healthClass = "ok";
+        systemStatus.root = data.root || "—";
+        systemStatus.note = "Serveur local accessible.";
+      }
+      renderSystemStatus();
+    }
+
+    function updateSystemDisk(data) {
+      if (!data || data.ok === false) {
+        systemStatus.diskLabel = "Erreur";
+        systemStatus.diskDetails = "Libre: — · Utilisé: — · Total: —";
+        systemStatus.note = "Informations disque indisponibles.";
+      } else {
+        systemStatus.diskLabel = data.label || "—";
+        systemStatus.diskDetails = "Libre: " + (data.free || "—") +
+          " · Utilisé: " + (data.used || "—") +
+          " · Total: " + (data.total || "—") +
+          " · " + (data.pctUsed !== undefined ? data.pctUsed + "% utilisés" : "—");
+      }
+      renderSystemStatus();
+    }
+
+    function updateSystemScan(data) {
+      if (!data || data.ok === false) {
+        systemStatus.scanSummary = "Erreur";
+        systemStatus.scanDetails = "Limite: — · Profondeur: —";
+        systemStatus.note = "Résumé de scan indisponible.";
+      } else {
+        systemStatus.scanSummary = (typeof data.count === "number" ? data.count : 0) + " fichiers";
+        systemStatus.scanDetails = "Limite: " + (data.maxResults !== undefined ? data.maxResults : "—") +
+          " · Profondeur: " + (data.maxDepth !== undefined ? data.maxDepth : "—");
+      }
+      renderSystemStatus();
+    }
+
     var pageParams = new URLSearchParams(window.location.search);
     var diagnosticMode = pageParams.get("diagnostic");
 
@@ -1523,8 +1673,15 @@
 
     function checkBackend() {
       fetchTimeout(BACKEND + "/api/health", {}, 2000)
-        .then(function (r) { setBackendStatus(r.ok); })
-        .catch(function ()  { setBackendStatus(false); });
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          setBackendStatus(data.ok !== false);
+          updateSystemHealth(data);
+        })
+        .catch(function ()  {
+          setBackendStatus(false);
+          updateSystemHealth({ ok: false });
+        });
     }
 
     /* Ping au chargement, puis toutes les 15 s */
@@ -1810,26 +1967,35 @@
           setBackendStatus(true);
           if (data.ok === false) {
             showApiError("Scan des dossiers", data);
+            updateSystemScan(data);
             return;
           }
           clearApiError();
           applyDirData(data);
+          updateSystemScan(data);
           /* Disque via /api/disk */
           fetchTimeout(BACKEND + "/api/disk", {}, 4000)
             .then(function (r) { return r.json(); })
             .then(function (d) {
               if (d.ok === false) {
                 showApiError("Informations disque", d);
+                updateSystemDisk(d);
                 return;
               }
               clearApiError();
               var el = document.getElementById("dc-Espace disque");
               if (el && d.ok !== false && d.label) el.textContent = d.label;
-            }).catch(function () { showNetworkError("Informations disque"); });
+              updateSystemDisk(d);
+            }).catch(function () {
+              showNetworkError("Informations disque");
+              updateSystemDisk({ ok: false });
+            });
         })
         .catch(function () {
           setBackendStatus(false);
           showNetworkError("Scan des dossiers");
+          updateSystemScan({ ok: false });
+          updateSystemDisk({ ok: false });
           setTimeout(function () { applyDirData(dirDataFallback); }, 800);
         });
     }
