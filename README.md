@@ -1,5 +1,7 @@
 # Savoir-IA
 
+[![CI](https://github.com/farkh2023/Savoir-IA/actions/workflows/ci.yml/badge.svg)](https://github.com/farkh2023/Savoir-IA/actions/workflows/ci.yml)
+
 ## Objectif
 
 Savoir-IA est un dashboard local Node.js pour piloter et explorer l’environnement de `C:\Users\Youss`. Il sert une interface web statique et expose des endpoints locaux sécurisés pour consulter l’état du backend, scanner les fichiers, rechercher, lister les projets, lire l’espace disque et ouvrir des dossiers.
