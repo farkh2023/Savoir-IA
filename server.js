@@ -87,6 +87,8 @@ let openFolder = function (folderPath, callback) {
   execFile("explorer.exe", [folderPath], { timeout: 5000 }, callback);
 };
 
+let openFolderPathInspector = null;
+
 let diskInfoProvider = function (callback) {
   const psCmd = `powershell.exe -NoProfile -Command ` +
     `"Get-PSDrive C | Select-Object @{N='Free';E={$_.Free}},@{N='Used';E={$_.Used}} | ConvertTo-Json"`;
@@ -127,6 +129,10 @@ let diskInfoProvider = function (callback) {
 
 function setOpenFolderHandler(handler) {
   openFolder = handler;
+}
+
+function setOpenFolderPathInspector(inspector) {
+  openFolderPathInspector = inspector;
 }
 
 function setDiskInfoProvider(provider) {
@@ -409,12 +415,21 @@ app.post("/api/open-folder", function (req, res) {
     const safeFolderPath = assertSafe(folderPath);
 
     /* Vérifier que le dossier existe avant d'ouvrir */
-    if (!fs.existsSync(safeFolderPath)) {
-      return res.status(404).json({ ok: false, error: "Dossier introuvable : " + safeFolderPath });
-    }
-
-    if (!fs.statSync(safeFolderPath).isDirectory()) {
-      return res.status(400).json({ ok: false, error: "Le chemin n'est pas un dossier : " + safeFolderPath });
+    if (openFolderPathInspector !== null) {
+      const info = openFolderPathInspector(safeFolderPath);
+      if (!info.exists) {
+        return res.status(404).json({ ok: false, error: "Dossier introuvable : " + safeFolderPath });
+      }
+      if (!info.isDirectory) {
+        return res.status(400).json({ ok: false, error: "Le chemin n'est pas un dossier : " + safeFolderPath });
+      }
+    } else {
+      if (!fs.existsSync(safeFolderPath)) {
+        return res.status(404).json({ ok: false, error: "Dossier introuvable : " + safeFolderPath });
+      }
+      if (!fs.statSync(safeFolderPath).isDirectory()) {
+        return res.status(400).json({ ok: false, error: "Le chemin n'est pas un dossier : " + safeFolderPath });
+      }
     }
 
     openFolder(safeFolderPath, function (err) {
@@ -572,6 +587,7 @@ module.exports = {
   assertSafe,
   setDiskInfoProvider,
   setOpenFolderHandler,
+  setOpenFolderPathInspector,
   setProjectsRoot,
   setRecentFilesRoot,
   setScanRoot,

@@ -30,6 +30,7 @@ Use injectable helpers from `server.js` for any test touching local system state
 - `setProjectsRoot(...)`: test `/api/projects` on a temporary directory.
 - `setDiskInfoProvider(...)`: mock disk data without PowerShell or WMIC.
 - `setOpenFolderHandler(...)`: mock folder opening without Explorer.
+- `setOpenFolderPathInspector(...)`: mock `fs.existsSync` / `fs.statSync` for `POST /api/open-folder`. Pass a function `(resolvedPath) => { exists, isDirectory }` to simulate any combination of existence and type; pass `null` to restore real fs. Tests for this endpoint must not depend on the real `C:\Users\Youss` being present on the runner — always use this helper for cases that expect `200`, `404` (simulated), or `400` (not-a-directory).
 
 Any new endpoint test that touches the local system must use an injectable helper or mock instead of the real environment.
 

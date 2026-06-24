@@ -11,6 +11,7 @@ const {
   assertSafe,
   setDiskInfoProvider,
   setOpenFolderHandler,
+  setOpenFolderPathInspector,
   setProjectsRoot,
   setRecentFilesRoot,
   setScanRoot,
@@ -79,6 +80,7 @@ test.after(async function () {
   setRecentFilesRoot(ROOT);
   setSearchRoot(ROOT);
   setScanRoot(ROOT);
+  setOpenFolderPathInspector(null);
   fs.rmSync(searchRoot, { recursive: true, force: true });
 });
 
@@ -148,6 +150,16 @@ test("dashboard.html exposes the api-error diagnostic mode", function () {
   assert.match(dashboardHtml, /URLSearchParams\(window\.location\.search\)/);
   assert.match(dashboardHtml, /diagnosticMode === "api-error"/);
   assert.match(dashboardHtml, /Erreur API de diagnostic/);
+});
+
+test("dashboard.html exposes the system status section", function () {
+  const dashboardHtml = fs.readFileSync(path.join(__dirname, "..", "dashboard.html"), "utf8");
+
+  assert.match(dashboardHtml, /État système/);
+  assert.match(dashboardHtml, /id="system-health"/);
+  assert.match(dashboardHtml, /id="system-root"/);
+  assert.match(dashboardHtml, /id="system-disk-label"/);
+  assert.match(dashboardHtml, /id="system-scan-summary"/);
 });
 
 test("main API endpoints respond without crashing", { timeout: 20000 }, async function () {
@@ -612,38 +624,95 @@ test("POST /api/open-folder rejects missing folder under root", async function (
 
 test("POST /api/open-folder accepts valid folder alias under root without opening explorer", async function () {
   openedPaths = [];
+  setOpenFolderPathInspector(function () { return { exists: true, isDirectory: true }; });
+  try {
+    const { response, body } = await postJson("/api/open-folder", { folder: ROOT });
 
-  const { response, body } = await postJson("/api/open-folder", { folder: ROOT });
-
-  assert.equal(response.status, 200);
-  assert.equal(body.ok, true);
-  assert.equal(body.path, ROOT);
-  assert.deepEqual(openedPaths, [ROOT]);
+    assert.equal(response.status, 200);
+    assert.equal(body.ok, true);
+    assert.equal(body.path, ROOT);
+    assert.deepEqual(openedPaths, [ROOT]);
+  } finally {
+    setOpenFolderPathInspector(null);
+  }
 });
 
 test("POST /api/open-folder accepts valid path under root without opening explorer", async function () {
   openedPaths = [];
+  setOpenFolderPathInspector(function () { return { exists: true, isDirectory: true }; });
+  try {
+    const { response, body } = await postJson("/api/open-folder", { path: ROOT });
 
-  const { response, body } = await postJson("/api/open-folder", { path: ROOT });
-
-  assert.equal(response.status, 200);
-  assert.equal(body.ok, true);
-  assert.equal(body.path, ROOT);
-  assert.deepEqual(openedPaths, [ROOT]);
+    assert.equal(response.status, 200);
+    assert.equal(body.ok, true);
+    assert.equal(body.path, ROOT);
+    assert.deepEqual(openedPaths, [ROOT]);
+  } finally {
+    setOpenFolderPathInspector(null);
+  }
 });
 
 test("POST /api/open-folder prioritizes path over folder", async function () {
   openedPaths = [];
+  setOpenFolderPathInspector(function () { return { exists: true, isDirectory: true }; });
+  try {
+    const { response, body } = await postJson("/api/open-folder", {
+      path: ROOT,
+      folder: "C:\\Windows"
+    });
 
-  const { response, body } = await postJson("/api/open-folder", {
-    path: ROOT,
-    folder: "C:\\Windows"
-  });
+    assert.equal(response.status, 200);
+    assert.equal(body.ok, true);
+    assert.equal(body.path, ROOT);
+    assert.deepEqual(openedPaths, [ROOT]);
+  } finally {
+    setOpenFolderPathInspector(null);
+  }
+});
 
-  assert.equal(response.status, 200);
-  assert.equal(body.ok, true);
-  assert.equal(body.path, ROOT);
-  assert.deepEqual(openedPaths, [ROOT]);
+test("POST /api/open-folder simulated non-existent folder returns 404", async function () {
+  openedPaths = [];
+  setOpenFolderPathInspector(function () { return { exists: false, isDirectory: false }; });
+  try {
+    const { response, body } = await postJson("/api/open-folder", { folder: ROOT });
+
+    assert.equal(response.status, 404);
+    assert.equal(body.ok, false);
+    assert.match(body.error, /introuvable/i);
+    assert.deepEqual(openedPaths, []);
+  } finally {
+    setOpenFolderPathInspector(null);
+  }
+});
+
+test("POST /api/open-folder simulated path exists but is not a directory returns 400", async function () {
+  openedPaths = [];
+  setOpenFolderPathInspector(function () { return { exists: true, isDirectory: false }; });
+  try {
+    const { response, body } = await postJson("/api/open-folder", { folder: ROOT });
+
+    assert.equal(response.status, 400);
+    assert.equal(body.ok, false);
+    assert.match(body.error, /pas un dossier/i);
+    assert.deepEqual(openedPaths, []);
+  } finally {
+    setOpenFolderPathInspector(null);
+  }
+});
+
+test("POST /api/open-folder C:\\Windows returns 403 even when inspector simulates valid", async function () {
+  openedPaths = [];
+  setOpenFolderPathInspector(function () { return { exists: true, isDirectory: true }; });
+  try {
+    const { response, body } = await postJson("/api/open-folder", { path: "C:\\Windows" });
+
+    assert.equal(response.status, 403);
+    assert.equal(body.ok, false);
+    assert.match(body.error, /hors de C:\\Users\\Youss/i);
+    assert.deepEqual(openedPaths, []);
+  } finally {
+    setOpenFolderPathInspector(null);
+  }
 });
 
 test("POST /api/open-folder rejects forbidden path even when folder is valid", async function () {
