@@ -1,0 +1,20 @@
+{
+  "name": "dashboard-pilotage-youss",
+  "version": "1.0.0",
+  "description": "Backend local — Dashboard L'assistance de Youss",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "node-fetch": "^3.3.2",
+    "ollama": "^0.6.3"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3"
+  }
+}
